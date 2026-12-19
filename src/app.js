@@ -40,15 +40,31 @@ app.use(
   })
 );
 
-const allowedOrigins = [
+const configuredOrigins = [
+  process.env.FRONTEND_URL,
+  process.env.CLIENT_URL,
+  process.env.CORS_ORIGIN,
+  ...(process.env.CORS_ORIGINS || "").split(","),
+];
+
+const normalizeOrigin = (value) => {
+  if (!value) return null;
+  try {
+    return new URL(value.trim()).origin;
+  } catch {
+    return null;
+  }
+};
+
+const allowedOrigins = new Set([
   "http://localhost:5173",
   "http://localhost:5174",
   "http://localhost:5175",
   "http://localhost:5176",
-  process.env.FRONTEND_URL,
-  process.env.CLIENT_URL,
-  process.env.CORS_ORIGIN,
-].filter(Boolean);
+  // Render production frontend; env values can add staging/custom domains.
+  "https://agromitra-frontend.onrender.com",
+  ...configuredOrigins.map(normalizeOrigin).filter(Boolean),
+]);
 
 const isLocalLanOrigin = (origin) => {
   if (process.env.RENDER || process.env.NODE_ENV === "production") return false;
@@ -67,7 +83,7 @@ app.use(
     origin(origin, callback) {
       if (!origin) return callback(null, true);
 
-      if (allowedOrigins.includes(origin) || isLocalLanOrigin(origin)) {
+      if (allowedOrigins.has(normalizeOrigin(origin)) || isLocalLanOrigin(origin)) {
         return callback(null, true);
       }
 
